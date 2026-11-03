@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>영어 대화</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #efe6d6;
+        --ink: #1c1915;
+        --muted: #5c5348;
+        --panel: #fffaf3;
+        --line: #e3d7c6;
+        --user: #1f5c45;
+        --user-ink: #f4fff9;
+        --accent: #1f5c45;
+        --tip: #6a3d12;
+        --focus: #0d4f8b;
+      }
+
+      * { box-sizing: border-box; }
+
+      html, body { margin: 0; height: 100%; }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        font-family: Palatino, "Apple SD Gothic Neo", "Noto Sans KR", serif;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top left, #fff8ec 0%, transparent 36%),
+          var(--bg);
+      }
+
+      button, textarea { font: inherit; color: inherit; }
+
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        border: 0;
+      }
+
+      header, .topics, #composer, .status {
+        width: min(760px, calc(100% - 24px));
+        margin-inline: auto;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: flex-end;
+        padding: 22px 0 12px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 2rem;
+        letter-spacing: -0.03em;
+      }
+
+      header p { margin: 4px 0 0; color: var(--muted); }
+      header a { color: var(--accent); font-weight: 700; }
+
+      .header-actions, .send-row, .topics {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      button {
+        min-height: 44px;
+        border: 2px solid var(--ink);
+        background: transparent;
+        border-radius: 999px;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+
+      button:hover { background: #fff; }
+      button:disabled { cursor: wait; opacity: 0.7; }
+
+      button[aria-pressed="true"],
+      .send-row button[type="submit"] {
+        background: var(--accent);
+        color: var(--user-ink);
+        border-color: var(--accent);
+      }
+
+      .topics { padding-bottom: 10px; }
+
+      #log {
+        flex: 1 1 360px;
+        min-height: 320px;
+        overflow: auto;
+        width: min(760px, calc(100% - 24px));
+        margin: 0 auto;
+        padding: 8px 0 16px;
+      }
+
+      .msg { display: flex; margin: 0 0 12px; }
+      .msg.user { justify-content: flex-end; }
+
+      .bubble {
+        max-width: min(34rem, 88%);
+        padding: 12px 14px;
+        border-radius: 18px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+
+      .msg.bot .bubble {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-bottom-left-radius: 6px;
+      }
+
+      .msg.user .bubble {
+        background: var(--user);
+        color: var(--user-ink);
+        border-bottom-right-radius: 6px;
+      }
+
+      .who {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 0.85rem;
+      }
+
+      .msg.user .who { color: #d7f5e8; }
+      .bubble p { margin: 0; }
+      .tip { margin-top: 8px !important; color: var(--tip); font-size: 0.95rem; }
+
+      .replay {
+        margin-top: 8px;
+        min-height: 36px;
+        border-color: #c8bba8;
+        background: #fff;
+        color: var(--ink);
+      }
+
+      .status {
+        min-height: 1.4em;
+        margin-bottom: 4px;
+        color: var(--muted);
+      }
+
+      #composer { padding: 8px 0 18px; }
+
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 64px;
+        resize: vertical;
+        border: 2px solid var(--ink);
+        border-radius: 16px;
+        background: var(--panel);
+        padding: 12px 14px;
+        line-height: 1.4;
+      }
+
+      textarea::placeholder { color: #4a433a; opacity: 1; }
+      .send-row { margin-top: 8px; }
+
+      :focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      @media (max-width: 640px) {
+        h1 { font-size: 1.7rem; }
+        header { flex-direction: column; align-items: stretch; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>영어 대화</h1>
+        <p>Alex와 자유롭게 영어로 이야기합니다. <a href="words.html">단어 학습</a></p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="voice" aria-pressed="false">답 읽어 주기</button>
+        <button type="button" id="easy" aria-pressed="false">쉬운 영어</button>
+        <button type="button" id="reset">다시 시작</button>
+      </div>
+    </header>
+
+    <div class="topics" role="group" aria-label="대화 주제">
+      <button type="button" data-topic="Let's talk about my day.">하루</button>
+      <button type="button" data-topic="Let's talk about food.">음식</button>
+      <button type="button" data-topic="Let's talk about travel.">여행</button>
+      <button type="button" data-topic="Let's talk about hobbies.">취미</button>
+      <button type="button" data-topic="Let's talk about movies.">영화</button>
+      <button type="button" data-topic="Let's talk about work or study.">일·공부</button>
+    </div>
+
+    <main id="log" aria-label="대화"></main>
+    <p id="status" class="status" role="status"></p>
+    <p id="live" class="sr" aria-live="polite"></p>
+
+    <form id="composer">
+      <label class="sr" for="input">영어 메시지</label>
+      <textarea
+        id="input"
+        rows="2"
+        maxlength="800"
+        placeholder="영어로 입력하세요. Enter로 보냅니다."
+        autocomplete="off"
+      ></textarea>
+      <div class="send-row">
+        <button type="submit" id="send">보내기</button>
+        <button type="button" id="mic" aria-pressed="false">말하기</button>
+      </div>
+    </form>
+
+    <script>
+      const GREETING =
+        "Hi, I'm Alex. Let's have a free English conversation. Tell me about yourself, or choose a topic above.";
+
+      const state = {
+        voice: false,
+        easy: false,
+        sending: false,
+        listening: false,
+        history: [{ role: "assistant", content: GREETING }],
+      };
+
+      const log = document.querySelector("#log");
+      const live = document.querySelector("#live");
+      const status = document.querySelector("#status");
+      const form = document.querySelector("#composer");
+      const input = document.querySelector("#input");
+      const sendBtn = document.querySelector("#send");
+      const voiceBtn = document.querySelector("#voice");
+      const easyBtn = document.querySelector("#easy");
+      const micBtn = document.querySelector("#mic");
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+
+      function setStatus(text) {
+        status.textContent = text;
+        live.textContent = "";
+        window.setTimeout(() => {
+          live.textContent = text;
+        }, 30);
+      }
+
+      function speak(text) {
+        if (!state.voice || !window.speechSynthesis) return;
+        speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "en-US";
+        utter.rate = state.easy ? 0.85 : 0.95;
+        const voice = speechSynthesis
+          .getVoices()
+          .find((item) => item.lang.toLowerCase().replace(/_/g, "-").startsWith("en"));
+        if (voice) utter.voice = voice;
+        window.setTimeout(() => speechSynthesis.speak(utter), 40);
+      }
+
+      function addBubble(role, text, tip) {
+        const item = document.createElement("article");
+        item.className = "msg " + role;
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        const who = document.createElement("span");
+        who.className = "who";
+        who.textContent = role === "user" ? "나" : "Alex";
+        const body = document.createElement("p");
+        body.lang = "en";
+        body.textContent = text;
+        bubble.append(who, body);
+        if (tip) {
+          const note = document.createElement("p");
+          note.className = "tip";
+          note.textContent = "표현 팁: " + tip;
+          bubble.append(note);
+        }
+        if (role === "bot") {
+          const replay = document.createElement("button");
+          replay.type = "button";
+          replay.className = "replay";
+          replay.textContent = "이 답 듣기";
+          replay.addEventListener("click", () => {
+            const was = state.voice;
+            state.voice = true;
+            speak(text);
+            state.voice = was;
+          });
+          bubble.append(replay);
+        }
+        item.append(bubble);
+        log.append(item);
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function setBusy(busy) {
+        state.sending = busy;
+        sendBtn.disabled = busy;
+        sendBtn.textContent = busy ? "답변 중" : "보내기";
+      }
+
+      async function pushUser(text) {
+        const value = text.trim();
+        if (!value || state.sending) return;
+        setBusy(true);
+        addBubble("user", value);
+        state.history.push({ role: "user", content: value });
+        setStatus("답을 만들고 있습니다.");
+        try {
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              messages: state.history.slice(-20),
+              easy: state.easy,
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            state.history.pop();
+            setStatus(data.error || "OpenAI 응답을 받지 못했습니다.");
+            return;
+          }
+          const reply = String(data.reply || "").trim();
+          const tip = String(data.tip || "").trim();
+          if (!reply) {
+            state.history.pop();
+            setStatus("빈 응답이 왔습니다. 다시 보내 주세요.");
+            return;
+          }
+          state.history.push({ role: "assistant", content: reply });
+          addBubble("bot", reply, tip);
+          setStatus("");
+          speak(reply);
+        } catch (error) {
+          state.history.pop();
+          setStatus("서버에 연결하지 못했습니다. 터미널에서 ruby server.rb 를 실행해 주세요.");
+        } finally {
+          setBusy(false);
+          input.focus({ preventScroll: true });
+        }
+      }
+
+      function resetChat() {
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        state.history = [{ role: "assistant", content: GREETING }];
+        log.replaceChildren();
+        addBubble("bot", GREETING);
+        setStatus("");
+        input.focus({ preventScroll: true });
+      }
+
+      function setupMic() {
+        if (!Recognition) return;
+        recognition = new Recognition();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.continuous = false;
+        recognition.onresult = (event) => {
+          const said = event.results[0][0].transcript.trim();
+          if (said) pushUser(said);
+        };
+        recognition.onerror = (event) => {
+          if (event.error === "aborted") return;
+          setStatus(
+            event.error === "not-allowed"
+              ? "마이크 사용을 허용해 주세요."
+              : "음성을 알아듣지 못했습니다. 키보드로 입력해도 됩니다."
+          );
+        };
+        recognition.onend = () => {
+          state.listening = false;
+          micBtn.setAttribute("aria-pressed", "false");
+          micBtn.textContent = "말하기";
+        };
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const text = input.value;
+        input.value = "";
+        pushUser(text);
+      });
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      document.querySelector(".topics").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-topic]");
+        if (!button) return;
+        pushUser(button.dataset.topic);
+      });
+
+      voiceBtn.addEventListener("click", () => {
+        state.voice = !state.voice;
+        voiceBtn.setAttribute("aria-pressed", String(state.voice));
+        if (!state.voice && window.speechSynthesis) speechSynthesis.cancel();
+        setStatus(state.voice ? "답 읽어 주기를 켰습니다." : "답 읽어 주기를 껐습니다.");
+      });
+
+      easyBtn.addEventListener("click", () => {
+        state.easy = !state.easy;
+        easyBtn.setAttribute("aria-pressed", String(state.easy));
+        setStatus(state.easy ? "쉬운 영어를 켰습니다." : "쉬운 영어를 껐습니다.");
+      });
+
+      document.querySelector("#reset").addEventListener("click", resetChat);
+
+      micBtn.addEventListener("click", () => {
+        if (!recognition) {
+          setStatus("이 브라우저는 음성 인식을 지원하지 않습니다. Chrome 또는 Edge에서 열어 주세요.");
+          return;
+        }
+        if (state.listening) {
+          recognition.abort();
+          return;
+        }
+        state.listening = true;
+        micBtn.setAttribute("aria-pressed", "true");
+        micBtn.textContent = "듣는 중";
+        setStatus("영어로 말하세요.");
+        try {
+          recognition.start();
+        } catch (error) {
+          state.listening = false;
+          micBtn.setAttribute("aria-pressed", "false");
+          micBtn.textContent = "말하기";
+        }
+      });
+
+      async function checkConnection() {
+        try {
+          const response = await fetch("/api/health");
+          const data = await response.json();
+          setStatus(data.ok ? "OpenAI 키를 읽었습니다." : ".env에서 OpenAI 키를 찾지 못했습니다.");
+        } catch (error) {
+          setStatus("서버가 꺼져 있습니다. 터미널에서 ruby server.rb 를 실행해 주세요.");
+        }
+      }
+
+      if (window.speechSynthesis) {
+        speechSynthesis.getVoices();
+        speechSynthesis.addEventListener("voiceschanged", () => speechSynthesis.getVoices());
+      }
+
+      setupMic();
+      resetChat();
+      checkConnection();
+    </script>
+  </body>
+</html>
