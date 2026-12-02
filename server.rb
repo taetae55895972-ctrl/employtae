@@ -9,7 +9,8 @@ require "webrick"
 require_relative "lib/supabase_client"
 
 ROOT = File.expand_path(__dir__)
-PORT = 8782
+PORT = ENV.fetch("PORT", "8782").to_i
+BIND_ADDRESS = ENV.key?("PORT") ? "0.0.0.0" : "127.0.0.1"
 MODELS = ["gpt-4o-mini", "gpt-4.1-mini"].freeze
 INTERVIEW_ROLES = {
   "dev" => "software development",
@@ -406,7 +407,7 @@ module WEBrick
   end
 end
 
-server = WEBrick::HTTPServer.new(Port: PORT, BindAddress: "127.0.0.1")
+server = WEBrick::HTTPServer.new(Port: PORT, BindAddress: BIND_ADDRESS)
 
 server.mount_proc "/" do |req, res|
   if req.path == "/api/health" && req.request_method == "GET"
