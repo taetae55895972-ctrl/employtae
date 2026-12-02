@@ -173,6 +173,25 @@
         outline-offset: 2px;
       }
 
+      .account {
+        width: min(760px, calc(100% - 24px));
+        margin: 0 auto 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .account input {
+        min-height: 44px;
+        border: 2px solid var(--ink);
+        border-radius: 999px;
+        background: var(--panel);
+        padding: 8px 14px;
+      }
+
+      .account p { margin: 0; color: var(--muted); }
+
       @media (max-width: 640px) {
         h1 { font-size: 1.7rem; }
         header { flex-direction: column; align-items: stretch; }
@@ -183,7 +202,7 @@
     <header>
       <div>
         <h1>영어 대화</h1>
-        <p>Alex와 자유롭게 영어로 이야기합니다. <a href="words.html">단어 학습</a></p>
+        <p>Alex와 자유롭게 영어로 이야기합니다. <a href="interview.html">영어 면접</a> · <a href="words.html">단어 학습</a></p>
       </div>
       <div class="header-actions">
         <button type="button" id="voice" aria-pressed="false">답 읽어 주기</button>
@@ -191,6 +210,20 @@
         <button type="button" id="reset">다시 시작</button>
       </div>
     </header>
+
+    <section class="account" aria-label="계정">
+      <p id="account-user"></p>
+      <form id="account-form">
+        <label class="sr" for="account-email">이메일</label>
+        <input id="account-email" type="email" autocomplete="username" placeholder="이메일" required />
+        <label class="sr" for="account-password">비밀번호</label>
+        <input id="account-password" type="password" autocomplete="current-password" placeholder="비밀번호" minlength="6" required />
+        <button type="submit">로그인</button>
+        <button type="button" id="account-signup">회원가입</button>
+      </form>
+      <button type="button" id="account-logout" hidden>로그아웃</button>
+      <p id="account-note"></p>
+    </section>
 
     <div class="topics" role="group" aria-label="대화 주제">
       <button type="button" data-topic="Let's talk about my day.">하루</button>
@@ -224,11 +257,13 @@
       const GREETING =
         "Hi, I'm Alex. Let's have a free English conversation. Tell me about yourself, or choose a topic above.";
 
+      const CONV_KEY = "yeongdiri-conversation";
       const state = {
         voice: false,
         easy: false,
         sending: false,
         listening: false,
+        conversationId: sessionStorage.getItem(CONV_KEY) || "",
         history: [{ role: "assistant", content: GREETING }],
       };
 
@@ -321,6 +356,7 @@
             body: JSON.stringify({
               messages: state.history.slice(-20),
               easy: state.easy,
+              conversation_id: state.conversationId,
             }),
           });
           const data = await response.json().catch(() => ({}));
@@ -337,8 +373,16 @@
             return;
           }
           state.history.push({ role: "assistant", content: reply });
+          if (data.conversation_id) {
+            state.conversationId = String(data.conversation_id);
+            sessionStorage.setItem(CONV_KEY, state.conversationId);
+          }
           addBubble("bot", reply, tip);
-          setStatus("");
+          if (data.auth && data.saved === false) {
+            setStatus("답변은 나왔지만 저장하지 못했습니다.");
+          } else {
+            setStatus("");
+          }
           speak(reply);
         } catch (error) {
           state.history.pop();
@@ -351,11 +395,53 @@
 
       function resetChat() {
         if (window.speechSynthesis) speechSynthesis.cancel();
+        state.conversationId = "";
+        sessionStorage.removeItem(CONV_KEY);
         state.history = [{ role: "assistant", content: GREETING }];
         log.replaceChildren();
         addBubble("bot", GREETING);
         setStatus("");
         input.focus({ preventScroll: true });
+      }
+
+      function paintHistory(messages) {
+        state.history = messages.map((item) => ({
+          role: item.role,
+          content: item.content,
+        }));
+        log.replaceChildren();
+        messages.forEach((item) => {
+          addBubble(item.role === "user" ? "user" : "bot", item.content, item.tip);
+        });
+      }
+
+      async function restoreConversation() {
+        try {
+          const response = await fetch("/api/conversation");
+          const data = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            resetChat();
+            return;
+          }
+          if (!response.ok) {
+            resetChat();
+            setStatus(data.error || "저장된 대화를 불러오지 못했습니다.");
+            return;
+          }
+          const messages = Array.isArray(data.messages) ? data.messages : [];
+          if (data.empty || messages.length === 0) {
+            resetChat();
+            setStatus("저장된 대화가 없습니다.");
+            return;
+          }
+          state.conversationId = data.conversation_id ? String(data.conversation_id) : "";
+          if (state.conversationId) sessionStorage.setItem(CONV_KEY, state.conversationId);
+          paintHistory(messages);
+          setStatus("");
+        } catch (error) {
+          resetChat();
+          setStatus("저장된 대화를 불러오지 못했습니다.");
+        }
       }
 
       function setupMic() {
@@ -443,8 +529,20 @@
       async function checkConnection() {
         try {
           const response = await fetch("/api/health");
-          const data = await response.json();
-          setStatus(data.ok ? "OpenAI 키를 읽었습니다." : ".env에서 OpenAI 키를 찾지 못했습니다.");
+          let data = {};
+          try {
+            data = await response.json();
+          } catch (error) {
+            setStatus("서버 응답이 비어 있습니다. 서버를 다시 켜 주세요.");
+            return;
+          }
+          const openai = data.ok
+            ? "OpenAI 키를 읽었습니다."
+            : ".env에서 OpenAI 키를 찾지 못했습니다.";
+          const supabase = data.supabase
+            ? "Supabase에 연결되었습니다."
+            : "Supabase는 아직 연결되지 않았습니다. SQL 편집기에서 schema.sql을 실행해 주세요.";
+          if (!status.textContent) setStatus(openai + " " + supabase);
         } catch (error) {
           setStatus("서버가 꺼져 있습니다. 터미널에서 ruby server.rb 를 실행해 주세요.");
         }
@@ -455,9 +553,16 @@
         speechSynthesis.addEventListener("voiceschanged", () => speechSynthesis.getVoices());
       }
 
+      document.addEventListener("yeongdiri-auth", (event) => {
+        const user = event.detail && event.detail.user;
+        if (user) restoreConversation();
+        else resetChat();
+      });
+
       setupMic();
-      resetChat();
+      restoreConversation();
       checkConnection();
     </script>
+    <script src="/auth.js"></script>
   </body>
 </html>

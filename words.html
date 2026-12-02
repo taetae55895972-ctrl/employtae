@@ -224,6 +224,25 @@
         outline-offset: 2px;
       }
 
+      .account {
+        width: min(760px, calc(100% - 24px));
+        margin: 0 auto 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .account input {
+        min-height: 44px;
+        border: 2px solid var(--ink);
+        border-radius: 999px;
+        background: var(--panel);
+        padding: 8px 14px;
+      }
+
+      .account p { margin: 0; color: var(--muted); }
+
       @media (max-width: 640px) {
         h1 { font-size: 1.7rem; }
         header { flex-direction: column; align-items: stretch; }
@@ -235,7 +254,7 @@
     <header>
       <div>
         <h1>단어 학습</h1>
-        <p>뜻을 떠올리고, 고르고, 직접 써 보며 외웁니다. <a href="index.html">영어 대화</a></p>
+        <p>뜻을 떠올리고, 고르고, 직접 써 보며 외웁니다. <a href="index.html">영어 대화</a> · <a href="interview.html">영어 면접</a></p>
       </div>
       <div class="header-actions">
         <button type="button" id="voice" aria-pressed="false">발음 듣기</button>
@@ -243,6 +262,20 @@
         <button type="button" id="fresh">새 세트</button>
       </div>
     </header>
+
+    <section class="account" aria-label="계정">
+      <p id="account-user"></p>
+      <form id="account-form">
+        <label class="sr" for="account-email">이메일</label>
+        <input id="account-email" type="email" autocomplete="username" placeholder="이메일" required />
+        <label class="sr" for="account-password">비밀번호</label>
+        <input id="account-password" type="password" autocomplete="current-password" placeholder="비밀번호" minlength="6" required />
+        <button type="submit">로그인</button>
+        <button type="button" id="account-signup">회원가입</button>
+      </form>
+      <button type="button" id="account-logout" hidden>로그아웃</button>
+      <p id="account-note"></p>
+    </section>
 
     <div class="topics" id="decks" role="group" aria-label="단어 묶음"></div>
     <div class="topics" id="modes" role="group" aria-label="학습 방식">
@@ -262,7 +295,7 @@
 
     <section class="panel">
       <h2>내 단어 추가</h2>
-      <p class="lead">추가한 단어는 이 브라우저에만 저장됩니다.</p>
+      <p class="lead">추가한 단어는 이 브라우저와 Supabase에 함께 저장됩니다.</p>
       <form id="add-form">
         <div class="fields">
           <label>영어
@@ -359,6 +392,7 @@
       ];
 
       const STORAGE_KEY = "yeongdiri-words-v1";
+      const DEVICE_KEY = "yeongdiri-device";
       const store = loadStore();
       const round = {
         queue: [],
@@ -418,18 +452,113 @@
         return true;
       }
 
+      function deviceId() {
+        let id = localStorage.getItem(DEVICE_KEY);
+        if (!id) {
+          id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
+          localStorage.setItem(DEVICE_KEY, id);
+        }
+        return id;
+      }
+
+      function saveLocal() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          known: store.known,
+          custom: store.custom,
+          voice: store.voice,
+          mix: store.mix,
+          deck: store.deck,
+          mode: store.mode
+        }));
+      }
+
+      function applyWords(data) {
+        store.known = data.known && typeof data.known === "object" ? data.known : {};
+        store.custom = Array.isArray(data.custom) ? data.custom.filter(validCustom) : [];
+        store.voice = data.voice === true;
+        store.mix = data.mix === true;
+        if (DECKS.some((item) => item.id === data.deck)) store.deck = data.deck;
+        if (["card", "quiz", "spell"].includes(data.mode)) store.mode = data.mode;
+      }
+
+      function clearProgress() {
+        store.known = {};
+        store.custom = [];
+        store.voice = false;
+        store.mix = false;
+        store.deck = "all";
+        store.mode = "card";
+        localStorage.removeItem(STORAGE_KEY);
+        buildRound();
+        render();
+      }
+
+      let syncTimer = 0;
+      function syncWords() {
+        window.clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(async () => {
+          try {
+            const response = await fetch("/api/words", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                known: store.known,
+                custom: store.custom,
+                voice: store.voice,
+                mix: store.mix,
+                deck: store.deck,
+                mode: store.mode
+              })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (response.status === 401) return;
+            if (!response.ok || !data.found) {
+              status.textContent = data.error || "학습 기록을 저장하지 못했습니다.";
+              return;
+            }
+            applyWords(data);
+            saveLocal();
+            renderMine();
+          } catch (error) {
+            status.textContent = "학습 기록을 저장하지 못했습니다.";
+          }
+        }, 400);
+      }
+
       function save() {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            known: store.known,
-            custom: store.custom,
-            voice: store.voice,
-            mix: store.mix,
-            deck: store.deck,
-            mode: store.mode
-          }));
+          saveLocal();
+          syncWords();
         } catch (error) {
           status.textContent = "이 브라우저에 기록을 저장하지 못했습니다.";
+        }
+      }
+
+      async function hydrateFromServer() {
+        try {
+          const response = await fetch("/api/words");
+          const data = await response.json().catch(() => ({}));
+          if (response.status === 401) return;
+          if (!response.ok) {
+            status.textContent = data.error || "저장된 학습 기록을 불러오지 못했습니다.";
+            return;
+          }
+          if (!data.found) {
+            store.known = {};
+            store.custom = [];
+            saveLocal();
+            buildRound();
+            render();
+            status.textContent = "저장된 학습 기록이 없습니다.";
+            return;
+          }
+          applyWords(data);
+          saveLocal();
+          buildRound();
+          render();
+          status.textContent = "";
+        } catch (error) {
+          status.textContent = "저장된 학습 기록을 불러오지 못했습니다.";
         }
       }
 
@@ -1049,8 +1178,16 @@
         speechSynthesis.addEventListener("voiceschanged", () => speechSynthesis.getVoices());
       }
 
+      document.addEventListener("yeongdiri-auth", (event) => {
+        const user = event.detail && event.detail.user;
+        if (user) hydrateFromServer();
+        else clearProgress();
+      });
+
       buildRound();
       render();
+      hydrateFromServer();
     </script>
+    <script src="/auth.js"></script>
   </body>
 </html>

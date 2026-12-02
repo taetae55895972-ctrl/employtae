@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>영어 면접</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f3eee6;
+        --muted: #d5c8b6;
+        --panel: rgba(16, 28, 38, 0.62);
+        --line: rgba(232, 214, 188, 0.32);
+        --user: #1f5c45;
+        --user-ink: #f4fff9;
+        --accent: #2f7a5c;
+        --link: #b7e2cf;
+        --tip: #e7c99a;
+        --focus: #9ec9f0;
+        --room: #1b2832;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        display: flex;
+        flex-direction: column;
+        font-family: Palatino, "Apple SD Gothic Neo", "Noto Sans KR", serif;
+        color: var(--ink);
+        background:
+          radial-gradient(ellipse 46% 28% at 50% 0%, rgba(255, 228, 196, 0.34), transparent 70%),
+          radial-gradient(ellipse 22% 40% at 8% 18%, rgba(255, 248, 236, 0.14), transparent 72%),
+          radial-gradient(ellipse 18% 36% at 92% 22%, rgba(255, 248, 236, 0.1), transparent 70%),
+          linear-gradient(180deg, #243746 0%, var(--room) 46%, #141c24 100%);
+      }
+      button, textarea { font: inherit; color: inherit; }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        border: 0;
+      }
+      header, .topics, #composer, .status {
+        width: min(760px, calc(100% - 24px));
+        margin-inline: auto;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        align-items: flex-end;
+        padding: 22px 0 12px;
+      }
+      h1 { margin: 0; font-size: 2rem; letter-spacing: -0.03em; }
+      header p { margin: 4px 0 0; color: var(--muted); }
+      header a { color: var(--link); font-weight: 700; }
+      .header-actions, .send-row, .topics { display: flex; flex-wrap: wrap; gap: 8px; }
+      button {
+        min-height: 44px;
+        border: 2px solid rgba(243, 238, 230, 0.72);
+        background: rgba(16, 28, 38, 0.35);
+        border-radius: 999px;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      button:hover { background: rgba(255, 248, 236, 0.12); }
+      button:disabled { cursor: wait; opacity: 0.7; }
+      button[aria-pressed="true"],
+      .send-row button[type="submit"] {
+        background: var(--accent);
+        color: var(--user-ink);
+        border-color: var(--accent);
+      }
+      .topics { padding-bottom: 10px; }
+      #log {
+        flex: 1 1 360px;
+        min-height: 320px;
+        overflow: auto;
+        width: min(760px, calc(100% - 24px));
+        margin: 0 auto;
+        padding: 8px 0 16px;
+      }
+      .msg { display: flex; margin: 0 0 12px; }
+      .msg.user { justify-content: flex-end; }
+      .bubble {
+        max-width: min(40rem, 92%);
+        padding: 12px 14px;
+        border-radius: 18px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .msg.bot .bubble {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-bottom-left-radius: 6px;
+      }
+      .msg.user .bubble {
+        max-width: min(34rem, 88%);
+        background: var(--user);
+        color: var(--user-ink);
+        border-bottom-right-radius: 6px;
+      }
+      .who { display: block; margin-bottom: 4px; font-size: 0.85rem; }
+      .msg.user .who { color: #d7f5e8; }
+      .msg.bot .who { color: var(--muted); }
+      .bubble p { margin: 0; }
+      .bubble h2 { margin: 12px 0 6px; font-size: 0.95rem; color: var(--muted); }
+      .bubble h2:first-of-type { margin-top: 0; }
+      .en { font-size: 1.05rem; }
+      .ko { margin-top: 6px !important; color: var(--muted); }
+      .tip { margin-top: 8px !important; color: var(--tip); font-size: 0.95rem; }
+      .replay {
+        margin-top: 8px;
+        min-height: 36px;
+        border-color: var(--line);
+        background: rgba(255, 248, 236, 0.08);
+        color: var(--ink);
+      }
+      .status { min-height: 1.4em; margin-bottom: 4px; color: var(--muted); }
+      #composer { padding: 8px 0 18px; }
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 64px;
+        resize: vertical;
+        border: 2px solid var(--ink);
+        border-radius: 16px;
+        background: var(--panel);
+        padding: 12px 14px;
+        line-height: 1.4;
+      }
+      textarea::placeholder { color: #cbbdae; opacity: 1; }
+      .send-row { margin-top: 8px; }
+      .job-row {
+        width: min(760px, calc(100% - 24px));
+        margin: 0 auto 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .job-row input {
+        flex: 1 1 220px;
+        min-height: 44px;
+        border: 2px solid rgba(243, 238, 230, 0.72);
+        border-radius: 999px;
+        background: var(--panel);
+        color: var(--ink);
+        padding: 8px 14px;
+      }
+      .job-row input::placeholder { color: #cbbdae; opacity: 1; }
+      .q-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+      .q-item {
+        margin: 0;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        border-bottom-left-radius: 6px;
+        background: rgba(255, 248, 236, 0.06);
+      }
+      .q-item p { margin: 0; }
+      .sample {
+        margin-top: 10px !important;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      .sample-ko { margin-top: 8px !important; }
+      .report { margin: 0 0 12px; }
+      .report h2 { margin: 12px 0 4px; }
+      .level {
+        display: inline-block;
+        margin-top: 4px;
+        padding: 4px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+      }
+      :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+      @media (max-width: 640px) {
+        h1 { font-size: 1.7rem; }
+        header { flex-direction: column; align-items: stretch; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>영어 면접</h1>
+        <p>면접 상황과 지원 직무를 고르면 예상 질문을 만듭니다. <a href="index.html">영어 대화</a> · <a href="words.html">단어 학습</a></p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="voice" aria-pressed="false">질문 읽어 주기</button>
+        <button type="button" id="reset">다시 시작</button>
+      </div>
+    </header>
+
+    <div class="topics" id="situations" role="group" aria-label="면접 상황">
+      <button type="button" data-situation="screening" aria-pressed="true">1차 면접</button>
+      <button type="button" data-situation="practical">실무 면접</button>
+      <button type="button" data-situation="behavioral">경험 면접</button>
+      <button type="button" data-situation="final">임원 면접</button>
+      <button type="button" data-situation="phone">전화 면접</button>
+    </div>
+    <form class="job-row" id="job-form">
+      <label class="sr" for="job">다른 직무</label>
+      <input id="job" maxlength="40" autocomplete="off" placeholder="목록에 없으면 직무를 적으세요" />
+      <button type="submit">이 직무로 질문 만들기</button>
+    </form>
+    <div class="topics" id="roles" role="group" aria-label="지원 직무">
+      <button type="button" data-role="dev" aria-pressed="true">개발</button>
+      <button type="button" data-role="design">디자인</button>
+      <button type="button" data-role="marketing">마케팅</button>
+      <button type="button" data-role="sales">영업</button>
+      <button type="button" data-role="service">고객 서비스</button>
+      <button type="button" data-role="office">일반 사무</button>
+    </div>
+    <div class="topics" id="modes" role="group" aria-label="연습 방식">
+      <button type="button" data-mode="questions" aria-pressed="true">예상 질문</button>
+      <button type="button" data-mode="interview">모의 면접</button>
+      <button type="button" data-mode="intro">자기소개</button>
+      <button type="button" data-mode="polish">답변 고치기</button>
+      <button type="button" data-mode="assess">역량 분석</button>
+    </div>
+
+    <main id="log" aria-label="면접 연습"></main>
+    <p id="status" class="status" role="status"></p>
+    <p id="live" class="sr" aria-live="polite"></p>
+
+    <form id="composer">
+      <label class="sr" for="input">답변</label>
+      <textarea id="input" rows="2" maxlength="800" autocomplete="off"></textarea>
+      <div class="send-row">
+        <button type="submit" id="send">답변 보내기</button>
+        <button type="button" id="mic" aria-pressed="false">말하기</button>
+      </div>
+    </form>
+
+    <script>
+      const PLACEHOLDERS = {
+        questions: "질문을 고른 뒤 영어로 답해 보세요. Enter로 보냅니다.",
+        interview: "영어로 답해 보세요. 한국어로 적어도 됩니다. Enter로 보냅니다.",
+        intro: "경력, 전공, 지원 이유를 한국어나 영어로 적어 주세요.",
+        polish: "다듬고 싶은 영어 답변을 붙여 넣으세요.",
+        assess: "영어로 자기소개나 면접 답변을 적어 주세요. Enter로 분석합니다."
+      };
+
+      const state = {
+        role: "dev",
+        situation: "screening",
+        job: "",
+        mode: "questions",
+        voice: false,
+        sending: false,
+        history: []
+      };
+
+      const log = document.querySelector("#log");
+      const live = document.querySelector("#live");
+      const status = document.querySelector("#status");
+      const form = document.querySelector("#composer");
+      const input = document.querySelector("#input");
+      const sendBtn = document.querySelector("#send");
+      const voiceBtn = document.querySelector("#voice");
+      const micBtn = document.querySelector("#mic");
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+
+      function setStatus(text) {
+        status.textContent = text;
+        live.textContent = "";
+        window.setTimeout(() => { live.textContent = text; }, 30);
+      }
+
+      function placeholder() {
+        input.placeholder = PLACEHOLDERS[state.mode];
+      }
+
+      function speak(text) {
+        if (!text || !window.speechSynthesis) return;
+        speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "en-US";
+        utter.rate = 0.92;
+        const voice = speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().replace(/_/g, "-").startsWith("en"));
+        if (voice) utter.voice = voice;
+        window.setTimeout(() => speechSynthesis.speak(utter), 40);
+      }
+
+      function listenButton(text) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "replay";
+        button.textContent = "영어 듣기";
+        button.addEventListener("click", () => speak(text));
+        return button;
+      }
+
+      function addMine(text) {
+        const item = document.createElement("article");
+        item.className = "msg user";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        const who = document.createElement("span");
+        who.className = "who";
+        who.textContent = "나";
+        const body = document.createElement("p");
+        body.textContent = text;
+        bubble.append(who, body);
+        item.append(bubble);
+        log.append(item);
+      }
+
+      function addCoach(data) {
+        const item = document.createElement("article");
+        item.className = "msg bot";
+        const card = document.createElement("div");
+        card.className = "bubble";
+        const who = document.createElement("span");
+        who.className = "who";
+        who.textContent = data.assessment ? "역량 분석" : "면접관";
+        card.append(who);
+        if (data.assessment) {
+          const report = document.createElement("div");
+          report.className = "report";
+          const sections = [
+            ["영어 회화 수준", data.assessment.level],
+            ["회화 평가", data.assessment.speaking],
+            ["직무 요구 역량", data.assessment.jobFit],
+            ["어휘력", data.assessment.vocab],
+            ["문장 역량", data.assessment.sentence],
+            ["어휘와 문장 비교", data.assessment.balance]
+          ];
+          sections.forEach((pair) => {
+            if (!pair[1]) return;
+            const title = document.createElement("h2");
+            title.textContent = pair[0];
+            const body = document.createElement("p");
+            body.textContent = pair[1];
+            if (pair[0] === "영어 회화 수준") body.className = "level";
+            report.append(title, body);
+          });
+          card.append(report);
+        }
+        if (data.feedback && !data.assessment) {
+          const title = document.createElement("h2");
+          title.textContent = "피드백";
+          const body = document.createElement("p");
+          body.className = "ko";
+          body.textContent = data.feedback;
+          card.append(title, body);
+        }
+        if (data.better && !data.assessment) {
+          const title = document.createElement("h2");
+          title.textContent = "이렇게 말할 수 있습니다";
+          const body = document.createElement("p");
+          body.className = "en";
+          body.lang = "en";
+          body.textContent = data.better;
+          card.append(title, body, listenButton(data.better));
+        }
+        if (Array.isArray(data.questions) && data.questions.length) {
+          const title = document.createElement("h2");
+          title.textContent = "예상 질문";
+          const list = document.createElement("ol");
+          list.className = "q-list";
+          data.questions.forEach((item) => {
+            const row = document.createElement("li");
+            row.className = "q-item";
+            const english = document.createElement("p");
+            english.className = "en";
+            english.lang = "en";
+            english.textContent = item.en;
+            row.append(english);
+            if (item.ko) {
+              const korean = document.createElement("p");
+              korean.className = "ko";
+              korean.textContent = item.ko;
+              row.append(korean);
+            }
+            const actions = document.createElement("div");
+            actions.className = "send-row";
+            actions.append(listenButton(item.en));
+            if (item.sample) {
+              const sample = document.createElement("p");
+              sample.className = "sample en";
+              sample.lang = "en";
+              sample.hidden = true;
+              sample.textContent = item.sample;
+              const translation = document.createElement("p");
+              translation.className = "ko sample-ko";
+              translation.lang = "ko";
+              translation.hidden = true;
+              translation.textContent = item.sampleKo;
+              const hear = listenButton(item.sample);
+              hear.hidden = true;
+              hear.textContent = "답변 듣기";
+              const show = document.createElement("button");
+              show.type = "button";
+              show.className = "replay";
+              show.setAttribute("aria-expanded", "false");
+              show.textContent = "추천 답변 보기";
+              show.addEventListener("click", () => {
+                const open = sample.hidden;
+                sample.hidden = !open;
+                translation.hidden = !open || !item.sampleKo;
+                hear.hidden = !open;
+                show.setAttribute("aria-expanded", String(open));
+                show.textContent = open ? "추천 답변 숨기기" : "추천 답변 보기";
+              });
+              actions.append(show);
+              row.append(actions, sample, translation, hear);
+            } else {
+              row.append(actions);
+            }
+            const practice = document.createElement("button");
+            practice.type = "button";
+            practice.className = "replay";
+            practice.textContent = "이 질문으로 답하기";
+            practice.addEventListener("click", () => practiceQuestion(item.en));
+            actions.append(practice);
+            list.append(row);
+          });
+          card.append(title, list);
+        }
+        if (data.question) {
+          const body = document.createElement("p");
+          body.className = "en";
+          body.lang = "en";
+          body.textContent = data.question;
+          card.append(body, listenButton(data.question));
+        }
+        if (data.tip) {
+          const tip = document.createElement("p");
+          tip.className = "tip";
+          tip.textContent = data.tip;
+          card.append(tip);
+        }
+        if (card.childNodes.length <= 1) return;
+        item.append(card);
+        log.append(item);
+        log.scrollTop = log.scrollHeight;
+        if (state.voice && data.question) speak(data.question);
+        else if (state.voice && data.better) speak(data.better);
+      }
+
+      function markPressed(box, key, value) {
+        box.querySelectorAll("button").forEach((button) => {
+          button.setAttribute("aria-pressed", String(button.dataset[key] === value));
+        });
+      }
+
+      function setBusy(busy) {
+        state.sending = busy;
+        sendBtn.disabled = busy;
+        const label = state.mode === "assess" ? "분석하기" : (state.mode === "questions" || state.mode === "interview" ? "답변 보내기" : "보내기");
+        sendBtn.textContent = busy ? "생각 중" : label;
+      }
+
+      let requestId = 0;
+
+      async function ask(extra) {
+        const current = requestId;
+        setBusy(true);
+        setStatus(state.mode === "questions" ? "예상 질문을 만들고 있습니다." : (state.mode === "assess" ? "역량을 분석하고 있습니다." : "면접관을 준비하고 있습니다."));
+        try {
+          const response = await fetch("/api/interview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              role: state.role,
+              situation: state.situation,
+              job: state.job,
+              mode: state.mode,
+              messages: state.history.slice(-12)
+            })
+          });
+          const data = await response.json().catch(() => ({}));
+          if (current !== requestId) return;
+          if (!response.ok) {
+            if (extra) state.history.pop();
+            setStatus(data.error || "OpenAI 응답을 받지 못했습니다.");
+            return;
+          }
+          const questions = Array.isArray(data.questions) ? data.questions.map((item) => ({
+            en: String(item.en || "").trim(),
+            ko: String(item.ko || "").trim(),
+            sample: String(item.sample || "").trim(),
+            sampleKo: String(item.sample_ko || item.sampleKo || "").trim()
+          })).filter((item) => item.en) : [];
+          const rawAssessment = data.assessment && typeof data.assessment === "object" ? data.assessment : {};
+          const assessment = {
+            level: String(rawAssessment.level || "").trim(),
+            speaking: String(rawAssessment.speaking || "").trim(),
+            jobFit: String(rawAssessment.jobFit || rawAssessment.job_fit || "").trim(),
+            vocab: String(rawAssessment.vocab || "").trim(),
+            sentence: String(rawAssessment.sentence || "").trim(),
+            balance: String(rawAssessment.balance || "").trim()
+          };
+          const hasAssessment = Object.keys(assessment).some((key) => assessment[key]);
+          const result = {
+            question: String(data.question || "").trim(),
+            feedback: String(data.feedback || "").trim(),
+            better: String(data.better || "").trim(),
+            tip: String(data.tip || "").trim(),
+            questions,
+            assessment: hasAssessment ? assessment : null
+          };
+          const memory = [result.question, result.better].filter(Boolean).join("\n");
+          if (memory) state.history.push({ role: "assistant", content: memory });
+          addCoach(result);
+          setStatus("");
+        } catch (error) {
+          if (current !== requestId) return;
+          if (extra) state.history.pop();
+          setStatus("서버에 연결하지 못했습니다. 터미널에서 ruby server.rb 를 실행한 뒤 http://127.0.0.1:8782/interview.html 을 여세요.");
+        } finally {
+          if (current === requestId) {
+            setBusy(false);
+            input.focus({ preventScroll: true });
+          }
+        }
+      }
+
+      function begin() {
+        requestId += 1;
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        state.history = [];
+        log.replaceChildren();
+        placeholder();
+        if (state.mode === "questions" || state.mode === "interview") ask(false);
+        else {
+          setBusy(false);
+          if (state.mode === "assess") setStatus("영어로 한 문단을 적고 분석하기를 누르세요.");
+          else setStatus(state.mode === "intro" ? "배경을 적고 보내기를 누르세요." : "고치고 싶은 답변을 적고 보내기를 누르세요.");
+        }
+      }
+
+      function practiceQuestion(question) {
+        if (state.sending) return;
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        state.mode = "interview";
+        markPressed(document.querySelector("#modes"), "mode", state.mode);
+        state.history = [{ role: "assistant", content: question }];
+        log.replaceChildren();
+        placeholder();
+        addCoach({ question, tip: "이 질문에 영어로 답해 보세요. 한국어로 적어도 됩니다." });
+        setStatus("");
+        input.focus({ preventScroll: true });
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value || state.sending) return;
+        input.value = "";
+        addMine(value);
+        state.history.push({ role: "user", content: value });
+        log.scrollTop = log.scrollHeight;
+        ask(true);
+      });
+
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      document.querySelector("#situations").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-situation]");
+        if (!button || button.dataset.situation === state.situation) return;
+        state.situation = button.dataset.situation;
+        markPressed(document.querySelector("#situations"), "situation", state.situation);
+        begin();
+      });
+
+      document.querySelector("#job-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        state.job = document.querySelector("#job").value.trim();
+        if (state.mode !== "questions") {
+          state.mode = "questions";
+          markPressed(document.querySelector("#modes"), "mode", state.mode);
+        }
+        begin();
+      });
+
+      document.querySelector("#roles").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-role]");
+        if (!button || button.dataset.role === state.role) return;
+        state.role = button.dataset.role;
+        state.job = "";
+        document.querySelector("#job").value = "";
+        markPressed(document.querySelector("#roles"), "role", state.role);
+        begin();
+      });
+
+      document.querySelector("#modes").addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-mode]");
+        if (!button || button.dataset.mode === state.mode) return;
+        state.mode = button.dataset.mode;
+        markPressed(document.querySelector("#modes"), "mode", state.mode);
+        begin();
+      });
+
+      voiceBtn.addEventListener("click", () => {
+        state.voice = !state.voice;
+        voiceBtn.setAttribute("aria-pressed", String(state.voice));
+        if (!state.voice && window.speechSynthesis) speechSynthesis.cancel();
+        setStatus(state.voice ? "질문을 소리로 읽어 줍니다." : "소리 읽기를 껐습니다.");
+      });
+
+      document.querySelector("#reset").addEventListener("click", begin);
+
+      if (Recognition) {
+        recognition = new Recognition();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.onresult = (event) => {
+          const text = event.results[0][0].transcript;
+          input.value = (input.value ? input.value + " " : "") + text;
+        };
+        recognition.onend = () => micBtn.setAttribute("aria-pressed", "false");
+        recognition.onerror = () => {
+          micBtn.setAttribute("aria-pressed", "false");
+          setStatus("마이크를 사용할 수 없습니다. Chrome 또는 Edge에서 허용해 주세요.");
+        };
+        micBtn.addEventListener("click", () => {
+          if (micBtn.getAttribute("aria-pressed") === "true") {
+            recognition.stop();
+            return;
+          }
+          micBtn.setAttribute("aria-pressed", "true");
+          setStatus("영어로 말해 보세요.");
+          recognition.start();
+        });
+      } else {
+        micBtn.hidden = true;
+      }
+
+      if (window.speechSynthesis) {
+        speechSynthesis.getVoices();
+        speechSynthesis.addEventListener("voiceschanged", () => speechSynthesis.getVoices());
+      }
+
+      placeholder();
+      begin();
+    </script>
+  </body>
+</html>
