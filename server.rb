@@ -53,12 +53,24 @@ def env_map
   values
 end
 
+def clean_secret(value)
+  cleaned = value.to_s.strip.gsub(/\A["']|["']\z/, "")
+  cleaned.sub(/\AOPENAI_API_KEY\s*=\s*/i, "").strip
+end
+
 def load_openai_key
-  from_env = ENV["OPENAI_API_KEY"].to_s.strip
-  return from_env unless from_env.empty?
+  ENV.each do |name, value|
+    next unless name.to_s.upcase.include?("OPENAI")
+
+    cleaned = clean_secret(value)
+    return cleaned unless cleaned.empty?
+  end
 
   env_map.each do |key, value|
-    return value if key.upcase.include?("OPENAI") && !value.empty?
+    next unless key.upcase.include?("OPENAI")
+
+    cleaned = clean_secret(value)
+    return cleaned unless cleaned.empty?
   end
   nil
 end
@@ -151,7 +163,7 @@ end
 
 def create_reply(messages, easy)
   key = load_openai_key
-  return [nil, "`.env`에서 OpenAI 키를 찾지 못했습니다."] unless key
+  return [nil, "서버가 OpenAI 키를 읽지 못했습니다."] unless key
 
   payload_messages = [{ "role" => "system", "content" => system_prompt(easy) }] + messages
   last_error = "OpenAI 응답을 받지 못했습니다."
@@ -281,7 +293,7 @@ end
 
 def create_interview(role_id, mode, messages, situation_id, job)
   key = load_openai_key
-  return [nil, "`.env`에서 OpenAI 키를 찾지 못했습니다."] unless key
+  return [nil, "서버가 OpenAI 키를 읽지 못했습니다."] unless key
 
   role = interview_job_name(role_id, job)
   situation = interview_situation_name(situation_id)
@@ -415,16 +427,19 @@ server = WEBrick::HTTPServer.new(Port: PORT, BindAddress: BIND_ADDRESS)
 server.mount_proc "/" do |req, res|
   if req.path == "/api/health" && req.request_method == "GET"
     openai_ok = !load_openai_key.nil?
+    openai_env = ENV.keys.any? { |name| name.to_s.upcase.include?("OPENAI") }
     supabase_ok = SupabaseClient.ready?
     json_response(
       res,
       {
         "ok" => openai_ok,
         "openai" => openai_ok,
+        "openaiEnv" => openai_env,
+        "revision" => "key-env-2",
         "supabase" => supabase_ok,
         "provider" => openai_ok ? "openai" : nil
       },
-      openai_ok ? 200 : 500
+      200
     )
     next
   end
@@ -614,5 +629,5 @@ server.mount_proc "/" do |req, res|
 end
 
 trap("INT") { server.shutdown }
-puts "영어 대화 서버: http://127.0.0.1:#{PORT}"
+puts "server listening on #{BIND_ADDRESS}:#{PORT}"
 server.start
