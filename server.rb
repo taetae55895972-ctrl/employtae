@@ -54,6 +54,9 @@ def env_map
 end
 
 def load_openai_key
+  from_env = ENV["OPENAI_API_KEY"].to_s.strip
+  return from_env unless from_env.empty?
+
   env_map.each do |key, value|
     return value if key.upcase.include?("OPENAI") && !value.empty?
   end
